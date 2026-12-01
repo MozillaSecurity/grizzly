@@ -738,7 +738,7 @@ def test_sapphire_27(mocker):
     mocker.patch("sapphire.core.socket", return_value=pending)
     with Sapphire(timeout=10) as serv:
         assert serv.clear_backlog()
-        assert serv._socket.accept.call_count == 3
+        assert pending.accept.call_count == 3
         assert pending.close.call_count == 1
     pending.reset_mock()
     # test hang
