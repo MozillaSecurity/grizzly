@@ -115,9 +115,9 @@ class FenixEmulatorTarget(FenixTarget):  # pylint: disable=abstract-method
         # include the pid so parallel instances that select the same port
         # do not overwrite or remove each other's AVD
         avd_name = f"x86.{getpid():d}.{port:d}"
-        LOG.debug("launching 'emulator-%d'...", port)
         try:
             AndroidEmulator.create_avd(avd_name)
+            LOG.debug("launching AVD '%s' (emulator-%d)...", avd_name, port)
             emu = AndroidEmulator(
                 avd_name=avd_name,
                 port=port,
