@@ -9,6 +9,17 @@ from .adapter import Adapter
 from .target import Target
 
 
+@fixture(autouse=True)
+def tmp_cache_path(mocker, tmp_path_factory):
+    """Use a temporary cache directory and lock file for testing."""
+    cache_path = tmp_path_factory.mktemp("cache")
+    lock_file = tmp_path_factory.mktemp("cache_lock") / "cache.lock"
+    mocker.patch("grizzly.common.cache.CACHE_PATH", new=cache_path)
+    mocker.patch("grizzly.common.cache.LOCK_FILE", new=lock_file)
+    mocker.patch("grizzly.common.cache._ACTIVE_CACHE", new=None)
+    return cache_path
+
+
 @fixture
 def session_setup(mocker):
     mocker.patch("grizzly.main.FuzzManagerReporter", autospec=True)
