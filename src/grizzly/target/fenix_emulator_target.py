@@ -8,6 +8,7 @@ from os import getenv, getpid
 from subprocess import TimeoutExpired
 from typing import TYPE_CHECKING
 
+from fasteners import InterProcessLock
 from fxpoppet.adb_session import ADBSession, ADBSessionError
 from fxpoppet.emulator.android import (
     PATHS,
@@ -17,6 +18,7 @@ from fxpoppet.emulator.android import (
 )
 
 from ..common.report import MAX_LOG_SIZE
+from ..common.utils import grz_tmp
 from .fenix_target import FenixTarget
 from .target import Result, TargetLaunchError
 
@@ -29,6 +31,7 @@ __all__ = ("FenixEmulatorTarget", "emulator_installed")
 __author__ = "Tyson Smith"
 __credits__ = ["Tyson Smith"]
 
+LOCK_FILE = grz_tmp() / "emu_launch.lock"
 LOG = getLogger(__name__)
 
 
@@ -58,6 +61,7 @@ class FenixEmulatorTarget(FenixTarget):  # pylint: disable=abstract-method
 
     BOOT_TIMEOUT = 300
     LAUNCH_ATTEMPTS = 3
+    LAUNCH_LOCK_TIMEOUT = 1800
 
     __slots__ = (
         "_display_mode",
@@ -111,24 +115,31 @@ class FenixEmulatorTarget(FenixTarget):  # pylint: disable=abstract-method
         Returns:
             Running emulator.
         """
-        port = AndroidEmulator.search_free_ports()
-        # include the pid so parallel instances that select the same port
-        # do not overwrite or remove each other's AVD
-        avd_name = f"x86.{getpid():d}.{port:d}"
+        # serialize launches: avoids selecting the same ports and prevents
+        # boot timeouts caused by booting multiple emulators simultaneously
+        lock = InterProcessLock(LOCK_FILE)
+        LOG.debug("waiting for emulator launch lock...")
+        acquired = lock.acquire(timeout=self.LAUNCH_LOCK_TIMEOUT)
+        assert acquired, "Failed to acquire emulator launch lock"
         try:
-            AndroidEmulator.create_avd(avd_name)
-            LOG.debug("launching AVD '%s' (emulator-%d)...", avd_name, port)
-            emu = AndroidEmulator(
-                avd_name=avd_name,
-                port=port,
-                headless=self._display_mode == "headless",
-                xvfb=self._display_mode == "xvfb",
-                boot_timeout=self.BOOT_TIMEOUT,
-                emulator_output=getenv("EMULATOR_OUTPUT") == "1",
-            )
-        except:
-            AndroidEmulator.remove_avd(avd_name)
-            raise
+            port = AndroidEmulator.search_free_ports()
+            avd_name = f"x86.{getpid():d}.{port:d}"
+            try:
+                AndroidEmulator.create_avd(avd_name)
+                LOG.debug("launching AVD '%s' (emulator-%d)...", avd_name, port)
+                emu = AndroidEmulator(
+                    avd_name=avd_name,
+                    port=port,
+                    headless=self._display_mode == "headless",
+                    xvfb=self._display_mode == "xvfb",
+                    boot_timeout=self.BOOT_TIMEOUT,
+                    emulator_output=getenv("EMULATOR_OUTPUT") == "1",
+                )
+            except:
+                AndroidEmulator.remove_avd(avd_name)
+                raise
+        finally:
+            lock.release()
         return emu
 
     def _open_device(self) -> str:

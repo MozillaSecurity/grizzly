@@ -7,12 +7,18 @@ from subprocess import TimeoutExpired
 from fxpoppet.adb_process import ADBLaunchError, Reason
 from fxpoppet.adb_session import ADBSession, ADBSessionError
 from fxpoppet.emulator.android import AndroidEmulatorError
-from pytest import mark, raises
+from pytest import fixture, mark, raises
 
 from .fenix_emulator_target import FenixEmulatorTarget, emulator_installed
 from .target import Result, TargetLaunchError
 
 MODULE = "grizzly.target.fenix_emulator_target"
+
+
+@fixture(autouse=True)
+def emu_launch_lock(mocker, tmp_path):
+    """Avoid using the real emulator launch lock."""
+    mocker.patch(f"{MODULE}.LOCK_FILE", new=tmp_path / "emu_launch.lock")
 
 
 def _mock_target(mocker):
