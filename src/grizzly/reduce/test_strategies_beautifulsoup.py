@@ -319,6 +319,36 @@ def test_beautifulsoup_css_merge_not_available(tmp_path):
             test.cleanup()
 
 
+@mark.parametrize(
+    "bs_cls, test_data",
+    [
+        (BeautifulSoupCSSMerge, b"<div id='a' style='a: 1'>\xe0</div>"),
+        (BeautifulSoupPrettify, b"<div><p>\xe0</p></div>"),
+    ],
+)
+def test_beautifulsoup_invalid_utf8(mocker, tmp_path, bs_cls, test_data):
+    """test strategies handle files that are not valid UTF-8"""
+    mocker.patch("grizzly.reduce.strategies._contains_dd", return_value=True)
+
+    with TestCase("test.html", "test-adapter") as test:
+        test.add_from_bytes(test_data, test.entry_point)
+        test.dump(tmp_path / "src", include_details=True)
+    best_tests = [TestCase.load(tmp_path / "src")]
+
+    try:
+        with bs_cls(best_tests) as sgy:
+            for tests in sgy:
+                sgy.update(True)
+                for test in best_tests:
+                    test.cleanup()
+                best_tests = [x.clone() for x in tests]
+        assert len(best_tests) == 1
+        assert "\ufffd" in best_tests[0]["test.html"].read_bytes().decode("utf-8")
+    finally:
+        for test in best_tests:
+            test.cleanup()
+
+
 def test_check_depth():
     """test check_depth()"""
     soup = BeautifulSoup("<html></html>", "html.parser")

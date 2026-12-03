@@ -108,14 +108,15 @@ class BeautifulSoupPrettify(BeautifulSoupStrategy):
             org_hash = sha256(data).digest()
 
             # do initial prettify pass
-            soup = BeautifulSoup(data.decode(), features="html.parser")
+            # replace invalid bytes, the reducer rejects the result if they matter
+            soup = BeautifulSoup(data.decode(errors="replace"), features="html.parser")
             if not check_depth(soup, self.depth_limit):
                 LOG.warning("Document exceeds max depth, skipping")
                 continue
             data = soup.prettify(formatter=HTMLFormatter(indent=0), encoding="utf-8")
 
             # collapse empty tags, for example '<p>\n</p>' should be '<p></p>'
-            soup = BeautifulSoup(data, features="html.parser")
+            soup = BeautifulSoup(data.decode(), features="html.parser")
             for tag in soup.find_all():
                 if tag.string is not None and tag.string.strip() == "":
                     tag.string = ""
@@ -176,7 +177,8 @@ class BeautifulSoupCSSMerge(BeautifulSoupStrategy):
                 continue
             data = b"".join(lith_tc.parts)
 
-            soup = BeautifulSoup(data.decode(), features="html.parser")
+            # replace invalid bytes, the reducer rejects the result if they matter
+            soup = BeautifulSoup(data.decode(errors="replace"), features="html.parser")
             if not check_depth(soup, self.depth_limit):
                 LOG.warning("Document exceeds max depth, skipping")
                 continue
