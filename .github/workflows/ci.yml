@@ -5,8 +5,7 @@ on:
     branches: [master]
   push:
     branches: [master]
-  release:
-    types: [released]
+  workflow_dispatch:
 
 jobs:
   test:
@@ -59,29 +58,34 @@ jobs:
       - name: Run Codecov
         run: tox -e codecov
 
-  publish:
-    name: Build & Publish to PyPI
-    if: github.event_name == 'release'
+  release:
+    name: Release
     needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       id-token: write
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Install build
-        run: python -m pip install --upgrade build
-
-      - name: Build package
-        run: python -m build
+      - name: Run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pipx run 'python-semantic-release~=10.0' -v version --no-changelog
+          pipx run 'python-semantic-release~=10.0' -v publish
 
       - name: Upload to PyPI
+        if: hashFiles('dist/*') != ''
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           skip-existing: true
