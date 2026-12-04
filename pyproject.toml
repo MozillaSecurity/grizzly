@@ -110,4 +110,8 @@ ignore = ["B027"]
 # frames are parsed from log text, not filesystem paths
 "src/grizzly/common/stack_hasher.py" = ["PTH119"]
 
+[tool.semantic_release]
+tag_format = "{version}"
+build_command = "SETUPTOOLS_SCM_PRETEND_VERSION_FOR_GRIZZLY_FRAMEWORK=$NEW_VERSION pipx run build -v"
+
 [tool.setuptools_scm]
