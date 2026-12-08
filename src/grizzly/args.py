@@ -347,7 +347,7 @@ class CommonArgs:
 
         if args.platform == "firefox-android-emulator":
             # pylint: disable=import-outside-toplevel
-            from .target.fenix_emulator_target import emulator_installed
+            from fxpoppet.emulator.android import emulator_installed
 
             if not emulator_installed():
                 self.parser.error(

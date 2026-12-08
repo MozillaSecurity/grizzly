@@ -208,7 +208,7 @@ def test_common_args_07(capsys, mocker, tmp_path, installed):
     )
     mocker.patch("grizzly.args.system", autospec=True, return_value="Linux")
     mocker.patch(
-        "grizzly.target.fenix_emulator_target.emulator_installed",
+        "fxpoppet.emulator.android.emulator_installed",
         autospec=True,
         return_value=installed,
     )
@@ -251,7 +251,7 @@ def test_common_args_08(capsys, mocker, tmp_path, platform, result, msg):
     )
     mocker.patch("grizzly.args.system", autospec=True, return_value="Linux")
     mocker.patch(
-        "grizzly.target.fenix_emulator_target.emulator_installed",
+        "fxpoppet.emulator.android.emulator_installed",
         autospec=True,
         return_value=True,
     )
