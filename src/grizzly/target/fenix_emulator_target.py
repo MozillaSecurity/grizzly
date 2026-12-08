@@ -11,10 +11,9 @@ from typing import TYPE_CHECKING
 from fasteners import InterProcessLock
 from fxpoppet.adb_session import ADBSession, ADBSessionError
 from fxpoppet.emulator.android import (
-    PATHS,
-    SYS_IMG,
     AndroidEmulator,
     AndroidEmulatorError,
+    emulator_installed,
 )
 
 from ..common.report import MAX_LOG_SIZE
@@ -27,31 +26,12 @@ if TYPE_CHECKING:
     from pathlib import Path
     from typing import Any
 
-__all__ = ("FenixEmulatorTarget", "emulator_installed")
+__all__ = ("FenixEmulatorTarget",)
 __author__ = "Tyson Smith"
 __credits__ = ["Tyson Smith"]
 
 LOCK_FILE = grz_tmp() / "emu_launch.lock"
 LOG = getLogger(__name__)
-
-
-def emulator_installed() -> bool:
-    """Check if the Android emulator and required SDK components are installed.
-
-    Args:
-        None
-
-    Returns:
-        True if the required components are installed otherwise False.
-    """
-    sdk_root = PATHS.sdk_root
-    required = (
-        sdk_root / "emulator" / "emulator",
-        sdk_root / "emulator" / "mksdcard",
-        sdk_root / "platform-tools" / "adb",
-        sdk_root / "system-images" / SYS_IMG / "default" / "x86_64",
-    )
-    return all(entry.exists() for entry in required)
 
 
 class FenixEmulatorTarget(FenixTarget):  # pylint: disable=abstract-method

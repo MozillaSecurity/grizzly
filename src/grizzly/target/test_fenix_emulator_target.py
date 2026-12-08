@@ -9,7 +9,7 @@ from fxpoppet.adb_session import ADBSession, ADBSessionError
 from fxpoppet.emulator.android import AndroidEmulatorError
 from pytest import fixture, mark, raises
 
-from .fenix_emulator_target import FenixEmulatorTarget, emulator_installed
+from .fenix_emulator_target import FenixEmulatorTarget
 from .target import Result, TargetLaunchError
 
 MODULE = "grizzly.target.fenix_emulator_target"
@@ -243,21 +243,3 @@ def test_fenix_emulator_target_shutdown_timeout(mocker, tmp_path):
     assert emu_cls.return_value.emu.kill.call_count == 1
     assert emu_cls.return_value.wait.call_count == 2
     assert emu_cls.return_value.cleanup.call_count == 1
-
-
-def test_fenix_emulator_target_installed(mocker, tmp_path):
-    """test emulator_installed()"""
-    paths = mocker.patch(f"{MODULE}.PATHS", autospec=True)
-    paths.sdk_root = tmp_path
-    assert not emulator_installed()
-    (tmp_path / "emulator").mkdir()
-    (tmp_path / "emulator" / "emulator").touch()
-    (tmp_path / "emulator" / "mksdcard").touch()
-    (tmp_path / "platform-tools").mkdir()
-    (tmp_path / "platform-tools" / "adb").touch()
-    assert not emulator_installed()
-    mocker.patch(f"{MODULE}.SYS_IMG", "android-test")
-    (tmp_path / "system-images" / "android-test" / "default" / "x86_64").mkdir(
-        parents=True
-    )
-    assert emulator_installed()
