@@ -856,14 +856,16 @@ class ReductionStatusReporter(BaseReporter):
         for report in self.reports:
             entries = self._report_entries(report)
             if report.current_strategy:
-                entries.append(
-                    (
-                        "Current Strategy",
+                total_strategies = len(report.strategies) if report.strategies else 0
+                if report.current_strategy_idx is None:
+                    # not in a strategy yet (eg. analysis)
+                    strategy_str = report.current_strategy.name
+                else:
+                    strategy_str = (
                         f"{report.current_strategy.name} "
-                        f"({report.current_strategy_idx!r} of "
-                        f"{len(report.strategies) if report.strategies else 0})",
+                        f"({report.current_strategy_idx!r} of {total_strategies})"
                     )
-                )
+                entries.append(("Current Strategy", strategy_str))
             if report.current_strategy and report.original:
                 # TODO: lines/tokens?
                 entries.append(
