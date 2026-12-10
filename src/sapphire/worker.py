@@ -75,6 +75,8 @@ class Request:
                 "contains invalid characters under NFKC normalization" not in msg
                 and "Invalid IPv6 URL" not in msg
                 and "does not appear to be an IPv4 or IPv6 address" not in msg
+                and "IPvFuture address is invalid" not in msg
+                and "An IPv4 address cannot be in brackets" not in msg
             ):
                 LOG.error("Failed to parse URL: %r", raw_url)
                 raise

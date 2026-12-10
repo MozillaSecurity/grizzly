@@ -335,3 +335,18 @@ def test_response_04():
         # create random 'netloc' from raw bytes
         chars = bytes(choices(pool, k=randint(1, 8)))
         Request.parse(b"GET http://" + chars + b"/ HTTP/1.1")
+
+
+@mark.parametrize(
+    "req",
+    [
+        # invalid IPvFuture address
+        b"GET http://[v]/ HTTP/1.1",
+        # IPv4 address in brackets
+        b"GET http://[1.2.3.4]/ HTTP/1.1",
+    ],
+)
+def test_response_07(req):
+    """test Request.parse() handles invalid bracketed hosts"""
+    # depending on the Python version these may or may not fail to parse
+    Request.parse(req)
