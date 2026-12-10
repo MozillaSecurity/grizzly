@@ -641,3 +641,29 @@ def test_testcase_23(mocker, tmp_path):
             test.add_from_file(src, file_name="f.txt", copy=True)
         assert outside.read_bytes() == b"original"
         assert len(test) == 0
+
+
+@mark.parametrize(
+    "existing, conflict",
+    [
+        # file name matches existing directory
+        ("a/b/c.js", "a/b"),
+        # existing file used as parent directory
+        ("a/b", "a/b/c.js"),
+        # existing file used as ancestor directory
+        ("a/b", "a/b/c/d.js"),
+    ],
+)
+def test_testcase_24(mocker, tmp_path, existing, conflict):
+    """test TestCase.add_from_bytes() with conflicting file and directory names"""
+    tmp_root = tmp_path / "grz_tmp"
+    tmp_root.mkdir()
+    mocker.patch("grizzly.common.storage.grz_tmp", return_value=tmp_root)
+    with TestCase("a.html", "adapter") as test:
+        test.add_from_bytes(b"x", existing)
+        with raises(TestFileExists, match="conflicts with existing path"):
+            test.add_from_bytes(b"y", conflict)
+        assert list(test) == [existing]
+        assert (test.root / existing).read_bytes() == b"x"
+        # temporary file is removed
+        assert not any(x.is_file() for x in tmp_root.iterdir())
