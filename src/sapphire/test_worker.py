@@ -11,6 +11,7 @@ from threading import Thread, ThreadError
 from pytest import mark, raises
 
 from .job import Job
+from .server_map import ServerMap
 from .worker import Request, Worker
 
 
@@ -106,6 +107,41 @@ def test_worker_04(mocker, tmp_path, url):
     assert clnt_sock.sendall.called
     assert serv_sock.accept.call_count == 1
     assert clnt_sock.close.call_count == 1
+
+
+@mark.parametrize(
+    "path, location",
+    [
+        # no query
+        (b"/redirect", b"Location: testfile\r\n"),
+        # encoded delimiters are forwarded as-is
+        (b"/redirect?a=%26b%23c", b"Location: testfile?a=%26b%23c\r\n"),
+        # encoded CR/LF is forwarded as-is
+        (b"/redirect?a=%0D%0Ab", b"Location: testfile?a=%0D%0Ab\r\n"),
+        # encoded non-ASCII is forwarded as-is
+        (b"/redirect?a=%C3%A9", b"Location: testfile?a=%C3%A9\r\n"),
+    ],
+)
+def test_worker_redirect_query(mocker, tmp_path, path, location):
+    """test Worker.launch() redirect forwards the query string unmodified"""
+    (tmp_path / "testfile").touch()
+    smap = ServerMap()
+    smap.set_redirect("redirect", "testfile", required=False)
+    job = Job(tmp_path, required_files=["testfile"], server_map=smap)
+    clnt_sock = mocker.Mock(spec_set=socket.socket)
+    clnt_sock.recv.return_value = b"GET " + path + b" HTTP/1.1"
+    serv_sock = mocker.Mock(spec_set=socket.socket)
+    serv_sock.accept.return_value = (clnt_sock, None)
+    mocker.patch("sapphire.worker.select", return_value=([serv_sock], None, None))
+    worker = Worker.launch(serv_sock, job)
+    assert worker is not None
+    assert worker.join(timeout=10)
+    worker.close()
+    if not job.exceptions.empty():
+        raise job.exceptions.get()
+    assert clnt_sock.sendall.call_count == 1
+    assert b"307 Temporary Redirect" in clnt_sock.sendall.call_args[0][0]
+    assert location in clnt_sock.sendall.call_args[0][0]
 
 
 def test_worker_file_truncated(mocker, tmp_path):
@@ -239,6 +275,7 @@ def test_response_05():
     assert request is not None
     assert request.url.path == "/a"
     assert request.url.query == "b=#c"
+    assert request.raw_query == "b=%23c"
 
 
 def test_response_06():
@@ -247,6 +284,7 @@ def test_response_06():
     assert request is not None
     assert request.url.path == "/ab"
     assert request.url.query == "c=de"
+    assert request.raw_query == "c=%0D%0Ad%09e"
 
 
 @mark.parametrize(
