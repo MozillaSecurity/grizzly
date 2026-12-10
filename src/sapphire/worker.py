@@ -11,6 +11,7 @@ from logging import getLogger
 from re import compile as re_compile
 from select import select
 from socket import SHUT_RDWR, socket
+from string import punctuation
 from threading import Thread, ThreadError, active_count
 from time import sleep
 from typing import TYPE_CHECKING
@@ -226,7 +227,10 @@ class Worker:
                 redirect_to = [quote(resource.target)]
                 if request.raw_query:
                     LOG.debug("appending query '%s'", request.raw_query)
-                    redirect_to.append(request.raw_query)
+                    # percent-encode anything that is not ASCII letter, digit or
+                    # punctuation (non-ASCII and control characters), existing
+                    # escapes are kept since '%' is in punctuation
+                    redirect_to.append(quote(request.raw_query, safe=punctuation))
                 conn.sendall(cls._307_redirect("?".join(redirect_to)))
                 LOG.debug(
                     "307 '%s' -> '%s' (%d to go)",

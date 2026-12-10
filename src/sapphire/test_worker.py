@@ -120,6 +120,17 @@ def test_worker_04(mocker, tmp_path, url):
         (b"/redirect?a=%0D%0Ab", b"Location: testfile?a=%0D%0Ab\r\n"),
         # encoded non-ASCII is forwarded as-is
         (b"/redirect?a=%C3%A9", b"Location: testfile?a=%C3%A9\r\n"),
+        # raw non-ASCII is percent-encoded
+        (b"/redirect?q=\xc3\xa9", b"Location: testfile?q=%C3%A9\r\n"),
+        # invalid UTF-8 is replaced and percent-encoded
+        (b"/redirect?q=\xff", b"Location: testfile?q=%EF%BF%BD\r\n"),
+        # raw control characters are percent-encoded
+        (b"/redirect?a\x00\x01\x7fb", b"Location: testfile?a%00%01%7Fb\r\n"),
+        # ASCII punctuation is forwarded as-is
+        (
+            b"/redirect?a=1&b=[x]~!$'()*+,;:@/?",
+            b"Location: testfile?a=1&b=[x]~!$'()*+,;:@/?\r\n",
+        ),
     ],
 )
 def test_worker_redirect_query(mocker, tmp_path, path, location):
