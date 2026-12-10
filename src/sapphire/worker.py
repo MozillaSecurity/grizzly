@@ -42,10 +42,11 @@ _COMMON_HEADERS = (
 class Request:
     REQ_PATTERN = re_compile(rb"^(?P<method>\w+)\s(?P<url>\S+)\sHTTP/1")
 
-    __slots__ = ("method", "url")
+    __slots__ = ("method", "raw_query", "url")
 
-    def __init__(self, method: str, url: SplitResult) -> None:
+    def __init__(self, method: str, url: SplitResult, raw_query: str) -> None:
         self.method = method
+        self.raw_query = raw_query
         self.url = url
 
     @classmethod
@@ -60,6 +61,8 @@ class Request:
         raw_url = req_match.group("url").decode("utf-8", errors="replace")
         try:
             url = urlsplit(raw_url)
+            # keep the query as sent by the client (percent-encoded)
+            raw_query = url.query
             # decode after splitting so encoded delimiters ('#', '?') are preserved
             url = url._replace(
                 path=unquote(url.path).translate(_STRIP_CHARS),
@@ -77,7 +80,11 @@ class Request:
             LOG.debug("failed to parse url from request")
             return None
 
-        return cls(req_match.group("method").decode("ascii", errors="replace"), url)
+        return cls(
+            req_match.group("method").decode("ascii", errors="replace"),
+            url,
+            raw_query=raw_query,
+        )
 
 
 class WorkerError(Exception):
@@ -217,9 +224,9 @@ class Worker:
                 )
             elif isinstance(resource, RedirectResource):
                 redirect_to = [quote(resource.target)]
-                if request.url.query:
-                    LOG.debug("appending query '%s'", request.url.query)
-                    redirect_to.append(request.url.query)
+                if request.raw_query:
+                    LOG.debug("appending query '%s'", request.raw_query)
+                    redirect_to.append(request.raw_query)
                 conn.sendall(cls._307_redirect("?".join(redirect_to)))
                 LOG.debug(
                     "307 '%s' -> '%s' (%d to go)",
