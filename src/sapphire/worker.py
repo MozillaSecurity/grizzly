@@ -27,6 +27,10 @@ __credits__ = ["Tyson Smith"]
 
 LOG = getLogger(__name__)
 
+# characters removed from decoded URL components (matches urlsplit() behavior)
+# this prevents CRLF injection, for example when a query is added to a redirect
+_STRIP_CHARS = str.maketrans("", "", "\t\r\n")
+
 # headers included in all responses
 _COMMON_HEADERS = (
     "Connection: close\r\n"
@@ -53,9 +57,14 @@ class Request:
 
         # TODO: parse headers if needed
 
-        raw_url = req_match.group("url")
+        raw_url = req_match.group("url").decode("utf-8", errors="replace")
         try:
-            url = urlsplit(unquote(raw_url))
+            url = urlsplit(raw_url)
+            # decode after splitting so encoded delimiters ('#', '?') are preserved
+            url = url._replace(
+                path=unquote(url.path).translate(_STRIP_CHARS),
+                query=unquote(url.query).translate(_STRIP_CHARS),
+            )
         except ValueError as exc:
             msg = str(exc)
             if (

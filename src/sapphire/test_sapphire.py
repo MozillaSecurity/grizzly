@@ -323,6 +323,9 @@ def test_sapphire_12(client, tmp_path):
         ("!@$%^&(_+-=[]),'~`{}", None),
         # extended ascii chars
         ("€d’é-ñÿ", None),  # noqa: RUF001
+        # '#' in file name
+        ("test#case.html", None),
+        ("test#case.html", "foo=1&bar=2"),
     ],
 )
 def test_sapphire_13(client, tmp_path, path, query):

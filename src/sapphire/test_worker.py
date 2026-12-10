@@ -5,7 +5,7 @@ Sapphire unit tests
 # pylint: disable=protected-access
 
 import socket
-from random import randint
+from random import choices, randint
 from threading import Thread, ThreadError
 
 from pytest import mark, raises
@@ -221,6 +221,8 @@ def test_response_data(output, expected):
         (b"GET /foo;bar HTTP/1.1\r\n", "GET", "", "/foo;bar"),
         (b"GET http://foo/ HTTP/1.1\r\n", "GET", "http", "/"),
         (b"GET http://foo/bar HTTP/1.1\r\n", "GET", "http", "/bar"),
+        (b"GET /test%23case.html HTTP/1.1\r\n", "GET", "", "/test#case.html"),
+        (b"GET /a%3Fb.html HTTP/1.1\r\n", "GET", "", "/a?b.html"),
     ],
 )
 def test_response_01(req, method, scheme, path):
@@ -229,6 +231,22 @@ def test_response_01(req, method, scheme, path):
     assert request.method == method
     assert request.url.path == path
     assert request.url.scheme == scheme
+
+
+def test_response_05():
+    """test Request.parse() decodes path and query after splitting"""
+    request = Request.parse(b"GET /a?b=%23c HTTP/1.1")
+    assert request is not None
+    assert request.url.path == "/a"
+    assert request.url.query == "b=#c"
+
+
+def test_response_06():
+    """test Request.parse() removes decoded tab, CR and LF characters"""
+    request = Request.parse(b"GET /a%0Ab?c=%0D%0Ad%09e HTTP/1.1")
+    assert request is not None
+    assert request.url.path == "/ab"
+    assert request.url.query == "c=de"
 
 
 @mark.parametrize(
@@ -243,7 +261,7 @@ def test_response_01(req, method, scheme, path):
         # Invalid Path
         b"GET a a a a a HTTP/1.1",
         # Invalid characters under NFKC normalization
-        b"GET http://%E2%84%80/ HTTP/1.1",
+        b"GET http://\xe2\x84\x80/ HTTP/1.1",
         # Missing method
         b" / HTTP/1.1",
     ],
@@ -262,7 +280,9 @@ def test_response_03(mocker):
 
 def test_response_04():
     """test Request.parse() by passing random urls"""
+    # skip whitespace bytes, they would not match the request pattern
+    pool = [x for x in range(256) if not bytes([x]).isspace()]
     for _ in range(1000):
-        # create random 'netloc', for example '%1A%EF%09'
-        chars = "".join([f"%{randint(0, 255):02X}" for _ in range(randint(1, 8))])
-        Request.parse(f"GET http://{chars}/ HTTP/1.1".encode())
+        # create random 'netloc' from raw bytes
+        chars = bytes(choices(pool, k=randint(1, 8)))
+        Request.parse(b"GET http://" + chars + b"/ HTTP/1.1")
