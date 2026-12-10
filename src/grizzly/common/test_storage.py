@@ -6,7 +6,7 @@
 from json import dumps, loads
 from pathlib import Path
 
-from pytest import mark, raises
+from pytest import mark, raises, skip
 
 from ..target import AssetManager
 from .storage import (
@@ -490,6 +490,14 @@ def test_testcase_17(tmp_path, remote_assets):
         "C:\\test",
         # cwd
         ".",
+        # windows path outside of wwwroot
+        "a\\..\\..\\b",
+        # windows path outside of wwwroot
+        "..\\b",
+        # windows path resolves to parent directory
+        "a\\..",
+        # windows path outside of wwwroot
+        "nested\\..\\..\\escaped.html",
     ],
 )
 def test_testcase_18(path):
@@ -511,6 +519,9 @@ def test_testcase_18(path):
         (".file", ".file"),
         ("a/../file.bin", "file.bin"),
         ("./a/./b/../c", "a/c"),
+        ("a\\b\\..\\c", "a/c"),
+        ("a\\..\\file.bin", "file.bin"),
+        ("\\..\\a", "a"),
     ],
 )
 def test_testcase_19(path, expected_result):
@@ -558,3 +569,75 @@ def test_load_testcases_with_assets_and_env(tmp_path):
         assert not tests[-1].env_vars
         assert env_vars == {"foo": "bar"}
         assert "prefs" in asset_mgr.assets
+
+
+def test_testcase_20(mocker, tmp_path):
+    """test TestCase.add_from_bytes() with path outside of root"""
+    tmp_root = tmp_path / "grz_tmp"
+    tmp_root.mkdir()
+    mocker.patch("grizzly.common.storage.grz_tmp", return_value=tmp_root)
+    with TestCase("a.html", "adapter") as test:
+        sibling = test.root.parent / "escaped.html"
+        sibling.write_bytes(b"original")
+        with raises(ValueError, match="invalid path"):
+            test.add_from_bytes(b"x", "nested\\..\\..\\escaped.html")
+        assert sibling.read_bytes() == b"original"
+        assert len(test) == 0
+
+
+def test_testcase_21(mocker, tmp_path):
+    """test TestCase.add_from_bytes() with symlink to location outside of root"""
+    tmp_root = tmp_path / "grz_tmp"
+    tmp_root.mkdir()
+    mocker.patch("grizzly.common.storage.grz_tmp", return_value=tmp_root)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    with TestCase("a.html", "adapter") as test:
+        try:
+            (test.root / "link").symlink_to(outside, target_is_directory=True)
+        except OSError:
+            skip("symlinks not supported")
+        with raises(ValueError, match="invalid path"):
+            test.add_from_bytes(b"x", "link/file.bin")
+        assert not any(outside.iterdir())
+        assert len(test) == 0
+
+
+def test_testcase_22(mocker, tmp_path):
+    """test TestCase with root reached through a symlinked directory"""
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(real, target_is_directory=True)
+    except OSError:
+        skip("symlinks not supported")
+    mocker.patch("grizzly.common.storage.grz_tmp", return_value=link)
+    with TestCase("a.html", "adapter") as test:
+        test.add_from_bytes(b"x", "a.html")
+        test.add_from_bytes(b"y", "sub/b.js")
+        assert "a.html" in test
+        assert "sub/b.js" in test
+        assert (test.root / "sub" / "b.js").read_bytes() == b"y"
+        with test.clone() as dup:
+            assert "sub/b.js" in dup
+
+
+def test_testcase_23(mocker, tmp_path):
+    """test TestCase.add_from_file() does not follow file symlink at destination"""
+    tmp_root = tmp_path / "grz_tmp"
+    tmp_root.mkdir()
+    mocker.patch("grizzly.common.storage.grz_tmp", return_value=tmp_root)
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"original")
+    src = tmp_path / "src.txt"
+    src.write_bytes(b"new")
+    with TestCase("a.html", "adapter") as test:
+        try:
+            (test.root / "f.txt").symlink_to(outside)
+        except OSError:
+            skip("symlinks not supported")
+        with raises(ValueError, match="invalid path"):
+            test.add_from_file(src, file_name="f.txt", copy=True)
+        assert outside.read_bytes() == b"original"
+        assert len(test) == 0

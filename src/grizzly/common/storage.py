@@ -6,8 +6,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from logging import getLogger
-from os.path import normpath, split
 from pathlib import Path
+from posixpath import normpath, split
 from shutil import copyfile, copytree, move, rmtree
 from tempfile import NamedTemporaryFile, mkdtemp
 from time import time
@@ -227,9 +227,13 @@ class TestCase:
             raise TestFileExists(f"'{url_path}' exists in test")
 
         dst_file = self._root / url_path
+        resolved_dst = dst_file.resolve()
         # don't move/copy data is already in place
-        if src_file.resolve() != dst_file.resolve():
+        if src_file.resolve() != resolved_dst:
             assert not self._in_place
+            # verify destination is within the TestCase root (handles symlinks)
+            if not resolved_dst.is_relative_to(self._root.resolve()):
+                raise ValueError(f"invalid path '{url_path}'")
             dst_file.parent.mkdir(parents=True, exist_ok=True)
             if copy:
                 copyfile(src_file, dst_file)
@@ -553,14 +557,17 @@ class TestCase:
         Returns:
             Sanitized path.
         """
+        original = path
+        # use forward slashes as separators before validating (Windows style paths)
+        path = path.replace("\\", "/")
         # check for missing filename or path containing drive letter (Windows)
         if split(path)[-1] in ("", ".", "..") or ":" in path:
-            raise ValueError(f"invalid path '{path}'")
+            raise ValueError(f"invalid path '{original}'")
         # normalize path
-        path = normpath(path).replace("\\", "/")
+        path = normpath(path)
         # check normalized path does not resolve to location outside of '.'
-        if path.startswith("../"):
-            raise ValueError(f"invalid path '{path}'")
+        if path == ".." or path.startswith("../"):
+            raise ValueError(f"invalid path '{original}'")
         return path.lstrip("/")
 
 
