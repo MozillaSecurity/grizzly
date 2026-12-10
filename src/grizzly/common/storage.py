@@ -35,7 +35,7 @@ class TestCaseLoadFailure(Exception):
 
 class TestFileExists(Exception):
     """Raised when adding a TestFile to a TestCase that has an existing
-    TestFile with the same name"""
+    TestFile with the same name or a conflicting path"""
 
 
 def _check_str_map(name: str, value: object) -> None:
@@ -234,6 +234,11 @@ class TestCase:
             # verify destination is within the TestCase root (handles symlinks)
             if not resolved_dst.is_relative_to(self._root.resolve()):
                 raise ValueError(f"invalid path '{url_path}'")
+            # verify destination is not a directory and has no files as parents
+            if dst_file.is_dir() or any(
+                (self._root / parent).is_file() for parent in Path(url_path).parents
+            ):
+                raise TestFileExists(f"'{url_path}' conflicts with existing path")
             dst_file.parent.mkdir(parents=True, exist_ok=True)
             if copy:
                 copyfile(src_file, dst_file)
