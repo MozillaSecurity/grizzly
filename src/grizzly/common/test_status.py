@@ -530,7 +530,7 @@ def test_reduce_status_06(mocker, tmp_path):
         assert getattr(loaded_status.total, field.name) == getattr(
             status.total, field.name
         )
-    assert loaded_status.total.size is None
+    assert loaded_status.total.size == 47
 
 
 def test_reduce_status_07(mocker, tmp_path):

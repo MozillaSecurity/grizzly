@@ -1114,6 +1114,7 @@ class ReductionStatus:
         # assign after construction to avoid DB access
         result._db_file = self._db_file
         result.analysis = deepcopy(self.analysis, memo)
+        result._current_size = self._current_size
         result.attempts = self.attempts
         result.iterations = self.iterations
         result.run_params = deepcopy(self.run_params, memo)
@@ -1144,7 +1145,7 @@ class ReductionStatus:
             duration=duration,
             successes=self.successes - tmr.successes,
             attempts=self.attempts - tmr.attempts,
-            size=None,
+            size=self._testcase_size(),
             iterations=self.iterations - tmr.iterations,
         )
 
